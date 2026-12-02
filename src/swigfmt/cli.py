@@ -37,7 +37,12 @@ def cmd_format(args: argparse.Namespace) -> int:
         path = Path(args.stdin_filename)
         cfg = load_config(path)
         src = sys.stdin.read()
-        res = format_source(src, path.resolve(), cpp=cfg.cpp if args.cpp is None else args.cpp)
+        res = format_source(
+            src,
+            path.resolve(),
+            cpp=cfg.cpp if args.cpp is None else args.cpp,
+            sort_imports=cfg.sort_imports if args.sort_imports is None else args.sort_imports,
+        )
         sys.stdout.write(res.text)
         for line, msg in res.errors:
             print(f"{args.stdin_filename}:{line}: {msg}", file=sys.stderr)
@@ -48,7 +53,12 @@ def cmd_format(args: argparse.Namespace) -> int:
     for path in _targets(args.paths, cwd_cfg):
         cfg = load_config(path)
         src = path.read_text(encoding="utf-8")
-        res = format_source(src, path.resolve(), cpp=cfg.cpp if args.cpp is None else args.cpp)
+        res = format_source(
+            src,
+            path.resolve(),
+            cpp=cfg.cpp if args.cpp is None else args.cpp,
+            sort_imports=cfg.sort_imports if args.sort_imports is None else args.sort_imports,
+        )
         name = _display(path)
         for line, msg in res.errors:
             print(f"{name}:{line}: {msg}", file=sys.stderr)
@@ -124,6 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--diff", action="store_true", help="print a diff instead of writing")
     f.add_argument("--cpp", dest="cpp", action="store_true", default=None, help="also format C++ blocks")
     f.add_argument("--no-cpp", dest="cpp", action="store_false")
+    f.add_argument("--sort-imports", dest="sort_imports", action="store_true", default=None, help="sort Python imports (default)")
+    f.add_argument("--no-sort-imports", dest="sort_imports", action="store_false")
     f.add_argument("--stdin-filename", help="read source from stdin, write result to stdout")
     f.set_defaults(func=cmd_format)
 

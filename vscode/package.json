@@ -52,6 +52,11 @@
           "type": ["boolean", "null"],
           "default": null,
           "markdownDescription": "Also clang-format C++ blocks. `null` uses `[tool.swigfmt] cpp` from pyproject.toml."
+        },
+        "swigfmt.sortImports": {
+          "type": ["boolean", "null"],
+          "default": null,
+          "markdownDescription": "Sort Python imports (ruff's `I` rules) when formatting. `null` uses `[tool.swigfmt] sort_imports` from pyproject.toml (default `true`)."
         }
       }
     },

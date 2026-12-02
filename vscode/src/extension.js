@@ -105,6 +105,9 @@ const formatter = {
     const cpp = vscode.workspace.getConfiguration("swigfmt", doc.uri).get("formatCpp", null);
     if (cpp === true) args.push("--cpp");
     if (cpp === false) args.push("--no-cpp");
+    const sortImports = vscode.workspace.getConfiguration("swigfmt", doc.uri).get("sortImports", null);
+    if (sortImports === true) args.push("--sort-imports");
+    if (sortImports === false) args.push("--no-sort-imports");
     let result;
     try {
       result = await runSwigfmt(doc, args, doc.getText(), token);

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .extract import Block, scan
 from .shadow import has_code, min_indent
-from .tools import ToolError, clang_format, ruff_format
+from .tools import ToolError, clang_format, ruff_format, ruff_sort_imports
 
 # $1, $result, $1_dim0, $*1_type, $&1_ltype, $self ...
 PLACEHOLDER_RE = re.compile(r"\$[*&]?\w+")
@@ -33,14 +33,15 @@ class FormatResult:
         return not self.errors
 
 
-def _format_python(content: str, context: str, py_name: Path) -> str:
+def _format_python(content: str, context: str, py_name: Path, *, sort_imports: bool) -> str:
     indent = min_indent(content)
     body = textwrap.dedent(content)
     wrapper = WRAPPERS.get(context)
-    if wrapper is None:
-        out = ruff_format(body, py_name)
-    else:
-        out = ruff_format(wrapper + textwrap.indent(body, "    "), py_name)
+    code = body if wrapper is None else wrapper + textwrap.indent(body, "    ")
+    if sort_imports:
+        code = ruff_sort_imports(code, py_name)
+    out = ruff_format(code, py_name)
+    if wrapper is not None:
         out = textwrap.dedent(out.split("\n", 1)[1].lstrip("\n"))
     out = out.strip("\n") + "\n"
     if indent == 0 and context != "module":
@@ -79,7 +80,7 @@ def _format_cpp(content: str, context: str, cpp_name: Path) -> str:
     return out.strip("\n") + "\n"
 
 
-def format_source(src: str, path: Path, *, cpp: bool = False) -> FormatResult:
+def format_source(src: str, path: Path, *, cpp: bool = False, sort_imports: bool = True) -> FormatResult:
     """Return ``src`` with embedded blocks formatted. ``path`` is used for tool config discovery."""
     py_name = path.with_name(path.stem + "_i.py")
     cpp_name = path.with_name(path.stem + "_i.cpp")
@@ -99,7 +100,7 @@ def format_source(src: str, path: Path, *, cpp: bool = False) -> FormatResult:
             continue
         try:
             new = (
-                _format_python(content, block.context, py_name)
+                _format_python(content, block.context, py_name, sort_imports=sort_imports)
                 if block.lang == "python"
                 else _format_cpp(content, block.context, cpp_name)
             )

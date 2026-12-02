@@ -160,3 +160,15 @@ def test_check_ruff_severities(tmp_path: Path):
     bad.write_text("%module bad\n%pythoncode %{\ndef f(:\n    pass\n%}\n", encoding="utf-8")
     diags = check_file(bad, tmp_path, module=None, use_ty=False)
     assert any(d.code in ("syntax-error", "invalid-syntax") and d.severity == "error" for d in diags)
+
+
+@pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff not installed")
+def test_format_sorts_imports_by_default(tmp_path: Path):
+    src = "%pythoncode %{\nimport sys\nimport os\n%}\n%extend Foo {\n%pythoncode %{\n    def f(self):\n        import sys\n        import os\n%}\n};\n"
+    path = tmp_path / "demo.i"
+    res = format_source(src, path)
+    assert res.ok, res.errors
+    assert "import os\nimport sys\n" in res.text
+    assert "        import os\n        import sys\n" in res.text
+    assert format_source(res.text, path).text == res.text
+    assert "import sys\nimport os\n" in format_source(src, path, sort_imports=False).text
