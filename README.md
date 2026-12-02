@@ -1,0 +1,57 @@
+# swigfmt
+
+Format and check the Python and C++ embedded in SWIG interface (`.i`) files with ruff, ty and clang-format.
+
+Install it once as a global tool (editable, so changes here apply immediately):
+
+```sh
+uv tool install -e ~/repositories/swigfmt
+```
+
+Then, from a project containing `.i` files:
+
+```sh
+swigfmt check                 # ruff + ty on %pythoncode/%pythonbegin blocks
+swigfmt format [--check|--diff] [--cpp]
+swigfmt shadow example.i --map       # see what ty/ruff actually look at
+```
+
+How it works:
+
+- **check** writes a shadow module, `.swigfmt/<name>_i.py`. It contains:
+  - the `%pythonbegin` code;
+  - `from <generated module> import *`;
+  - every `%extend X { %pythoncode %{...%} }` block, wrapped in `class _stub(X):` so `self`, `super()` and `Self` resolve.
+  It runs ruff/ty on that module and maps each diagnostic back to its `.i` line and column. Type checking needs the SWIG module to be built (`mypkg/example.py`).
+- **format** runs `ruff format` on each Python block and puts the result back at the block's original indent, using the project's ruff settings. `--cpp` (or `cpp = true`) also runs clang-format on `%{ %}`, `%inline`, `%typemap` and `%exception` bodies. `$1`/`$result`/`$action` are protected first. clang-format sorts `#include`s unless your `.clang-format` sets `SortIncludes: Never`.
+
+Configuration goes in `pyproject.toml`:
+
+```toml
+[tool.swigfmt]
+files = ["example.i"]
+cpp = false
+[tool.swigfmt.modules]
+"example.i" = "mypkg.example"
+```
+
+## VS Code
+
+`vscode/` holds a dependency-free extension. It provides:
+
+- the `swig` language, with Python and C++ highlighting inside the embedded blocks and `$var` highlighting;
+- diagnostics on open and save;
+- Format Document.
+
+```sh
+cd vscode && npx @vscode/vsce package --allow-missing-repository --skip-license
+code --install-extension swigfmt-0.1.0.vsix
+```
+
+By default it runs the workspace's `.venv/bin/swigfmt` if present, otherwise `swigfmt` on PATH; override this with `swigfmt.command`. The embedded regions get highlighting, comment toggling and brackets. Completion and hover from Pylance or C++ IntelliSense don't work inside them: VS Code can't run a language server on part of a file without a proxy. `SWIG: Show Shadow Python Module` opens the shadow module, which does get full Pylance.
+
+## Development
+
+```sh
+uv run pytest
+```

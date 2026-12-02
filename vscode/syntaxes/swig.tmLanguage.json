@@ -1,0 +1,186 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "SWIG",
+  "scopeName": "source.swig",
+  "patterns": [{ "include": "#toplevel" }],
+  "injections": {
+    "L:meta.embedded.block.cpp - comment": { "patterns": [{ "include": "#swig-variables" }] }
+  },
+  "repository": {
+    "toplevel": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#python-block" },
+        { "include": "#python-brace-block" },
+        { "include": "#cpp-block" },
+        { "include": "#cpp-brace-block" },
+        { "include": "#define" },
+        { "include": "#include-directive" },
+        { "include": "#preprocessor" },
+        { "include": "#directive" },
+        { "include": "#strings" },
+        { "include": "#braces" },
+        { "include": "#declarations" }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.swig",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "captures": { "0": { "name": "punctuation.definition.comment.swig" } }
+        },
+        {
+          "name": "comment.line.double-slash.swig",
+          "begin": "//",
+          "end": "$",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.swig" } }
+        }
+      ]
+    },
+    "python-block": {
+      "comment": "%pythoncode / %pythonbegin / %pythonprepend X / %pythonappend X / %insert(\"python\") / %feature(\"shadow\") followed by %{ ... %}",
+      "begin": "(%)(pythoncode|pythonbegin|pythonprepend|pythonappend|insert\\s*\\(\\s*\"python\"\\s*\\)|feature\\s*\\(\\s*\"(?:pythonprepend|pythonappend|shadow)\"[^)]*\\))([^%;]*?)(%\\{)",
+      "end": "(%\\})",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" },
+        "3": { "patterns": [{ "include": "#strings" }, { "include": "#declarations" }] },
+        "4": { "name": "punctuation.section.embedded.begin.swig" }
+      },
+      "endCaptures": { "1": { "name": "punctuation.section.embedded.end.swig" } },
+      "contentName": "meta.embedded.block.python",
+      "patterns": [{ "include": "source.python" }]
+    },
+    "python-brace-block": {
+      "comment": "%pythonprepend Foo::bar { ... } (brace form, closing brace at line start)",
+      "begin": "(%)(pythonprepend|pythonappend)\\b([^{%;]*)(?<!%)(\\{)\\s*$",
+      "end": "^(\\})",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" },
+        "3": { "patterns": [{ "include": "#declarations" }] },
+        "4": { "name": "punctuation.section.embedded.begin.swig" }
+      },
+      "endCaptures": { "1": { "name": "punctuation.section.embedded.end.swig" } },
+      "contentName": "meta.embedded.block.python",
+      "patterns": [{ "include": "source.python" }]
+    },
+    "cpp-block": {
+      "comment": "Any other %{ ... %}: bare header blocks, %inline, %header, %wrapper, %init, %typemap(...) %{ %} ...",
+      "begin": "(?:(%)(inline|header|wrapper|init|runtime|begin|insert\\s*\\([^)]*\\)|fragment\\s*\\([^)]*\\)|typemap\\s*\\([^)]*\\)[^%;]*?|exception[^%;{]*?|feature\\s*\\([^)]*\\)[^%;]*?)\\s*)?(%\\{)",
+      "end": "(%\\})",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" },
+        "3": { "name": "punctuation.section.embedded.begin.swig" }
+      },
+      "endCaptures": { "1": { "name": "punctuation.section.embedded.end.swig" } },
+      "contentName": "meta.embedded.block.cpp",
+      "patterns": [{ "include": "#swig-variables" }, { "include": "source.cpp" }]
+    },
+    "cpp-brace-block": {
+      "comment": "%typemap(...) T { ... }, %exception { ... }, %fragment(...) { ... }. SWIG style puts the closing brace at column 0.",
+      "begin": "(%)(typemap|exception|fragment|feature)\\b([^{%;]*)(?<!%)(\\{)",
+      "end": "^(\\})",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" },
+        "3": { "patterns": [{ "include": "#strings" }, { "include": "#declarations" }] },
+        "4": { "name": "punctuation.section.embedded.begin.swig" }
+      },
+      "endCaptures": { "1": { "name": "punctuation.section.embedded.end.swig" } },
+      "contentName": "meta.embedded.block.cpp",
+      "patterns": [{ "include": "#swig-variables" }, { "include": "source.cpp" }]
+    },
+    "swig-variables": {
+      "patterns": [
+        {
+          "name": "variable.language.special.swig",
+          "match": "\\$(?:[*&]?\\d+_?\\w*|action|result|input|self|symname|name|owner|descriptor\\([^)]*\\)|\\w+)"
+        }
+      ]
+    },
+    "define": {
+      "begin": "(%)(define)\\s+([A-Za-z_]\\w*)",
+      "end": "(%)(enddef)\\b",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" },
+        "3": { "name": "entity.name.function.preprocessor.swig" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" }
+      },
+      "patterns": [{ "include": "#toplevel" }]
+    },
+    "include-directive": {
+      "match": "(%)(include|import)\\s*(?:(<[^>]*>)|(\"[^\"]*\"))?",
+      "captures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.import.swig" },
+        "3": { "name": "string.quoted.other.lt-gt.include.swig" },
+        "4": { "name": "string.quoted.double.include.swig" }
+      }
+    },
+    "preprocessor": {
+      "patterns": [
+        {
+          "name": "meta.preprocessor.swig",
+          "match": "^\\s*(%?#)\\s*(if|ifdef|ifndef|else|elif|endif|define|undef|include|error|warning|pragma)\\b",
+          "captures": {
+            "1": { "name": "punctuation.definition.directive.swig" },
+            "2": { "name": "keyword.control.directive.swig" }
+          }
+        }
+      ]
+    },
+    "directive": {
+      "match": "(%)([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "punctuation.definition.directive.swig" },
+        "2": { "name": "keyword.control.directive.swig" }
+      }
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.swig",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "name": "constant.character.escape.swig", "match": "\\\\." }]
+        }
+      ]
+    },
+    "braces": {
+      "comment": "Nested { } (e.g. %extend X { ... }) keep SWIG highlighting so embedded blocks inside still work.",
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.block.begin.swig" } },
+      "endCaptures": { "0": { "name": "punctuation.section.block.end.swig" } },
+      "patterns": [{ "include": "#toplevel" }]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "storage.type.swig",
+          "match": "\\b(?:class|struct|union|enum|namespace|template|typename|typedef|using|operator)\\b"
+        },
+        {
+          "name": "storage.modifier.swig",
+          "match": "\\b(?:const|static|virtual|explicit|inline|extern|unsigned|signed|volatile|mutable|public|private|protected)\\b"
+        },
+        {
+          "name": "storage.type.built-in.swig",
+          "match": "\\b(?:void|bool|char|short|int|long|float|double|size_t|wchar_t|auto)\\b"
+        },
+        { "name": "constant.language.swig", "match": "\\b(?:ANY|SWIGTYPE|true|false|nullptr|NULL)\\b" },
+        { "name": "constant.numeric.swig", "match": "\\b\\d+(?:\\.\\d+)?\\b" },
+        { "name": "punctuation.separator.scope-resolution.swig", "match": "::" },
+        { "name": "entity.name.type.swig", "match": "\\b[A-Z]\\w*\\b" }
+      ]
+    }
+  }
+}

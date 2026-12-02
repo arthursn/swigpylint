@@ -1,0 +1,64 @@
+{
+  "name": "swigfmt",
+  "displayName": "SWIG Interface (swigfmt)",
+  "description": "SWIG .i highlighting with embedded Python/C++, ruff/ty diagnostics and ruff/clang-format formatting via swigfmt",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Formatters", "Linters"],
+  "main": "./src/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "swig",
+        "aliases": ["SWIG", "swig"],
+        "extensions": [".i", ".swg", ".swig"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "swig",
+        "scopeName": "source.swig",
+        "path": "./syntaxes/swig.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.python": "python",
+          "meta.embedded.block.cpp": "cpp"
+        }
+      }
+    ],
+    "commands": [
+      { "command": "swigfmt.check", "title": "SWIG: Check Embedded Python (ruff + ty)" },
+      { "command": "swigfmt.showShadow", "title": "SWIG: Show Shadow Python Module" }
+    ],
+    "configuration": {
+      "title": "swigfmt",
+      "properties": {
+        "swigfmt.command": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "markdownDescription": "Command used to run swigfmt, e.g. `[\"uv\", \"run\", \"--no-sync\", \"swigfmt\"]`. Empty: use `.venv/bin/swigfmt` of the workspace if present, otherwise `swigfmt` on PATH."
+        },
+        "swigfmt.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run `swigfmt check` when a SWIG file is opened or saved."
+        },
+        "swigfmt.formatCpp": {
+          "type": ["boolean", "null"],
+          "default": null,
+          "markdownDescription": "Also clang-format C++ blocks. `null` uses `[tool.swigfmt] cpp` from pyproject.toml."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[swig]": {
+        "editor.defaultFormatter": "local.swigfmt"
+      }
+    }
+  }
+}

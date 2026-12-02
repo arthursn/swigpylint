@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import shutil
+import textwrap
+from pathlib import Path
+
+import pytest
+
+from swigfmt.extract import scan
+from swigfmt.fmt import format_source
+from swigfmt.shadow import build_shadow
+
+SAMPLE = textwrap.dedent(
+    """\
+    %module demo
+
+    %{
+    #include "demo.h"
+    %}
+
+    %exception {
+        try {
+            $action
+        } catch(...) {
+            SWIG_exception(SWIG_RuntimeError, "Unknown exception");
+        }
+    }
+
+    %typemap(out) double [ANY] {
+      $result = PyTuple_New($1_dim0);
+    }
+
+    %define ADD_COPY(TYPE)
+    %extend TYPE {
+    %pythoncode %{
+        def __copy__(self):
+            return self.__class__(self)
+    %}
+    }
+    %enddef
+
+    %pythonbegin %{
+    from . import _helpers
+    %}
+
+    %extend ns::Foo {
+        int twice() { return 2 * $self->x; }
+    %pythoncode %{
+        def hello(self, name: str) -> str:
+            return f"hi {name}"  # comment with } and %
+    %}
+    };
+
+    %inline %{
+    void Check() {}
+    %}
+
+    %pythoncode %{
+    x = Foo().hello(
+        "a"
+    )
+    %}
+    """
+)
+
+
+def kinds(src: str) -> list[tuple[str, str, str, str | None]]:
+    return [(b.directive, b.lang, b.context, b.base) for b in scan(src)]
+
+
+def test_scan_finds_all_blocks_with_context():
+    assert kinds(SAMPLE) == [
+        ("header", "cpp", "toplevel", None),
+        ("exception", "cpp", "body", None),
+        ("typemap", "cpp", "body", None),
+        ("pythoncode", "python", "class", None),  # macro param TYPE -> unknown base
+        ("pythonbegin", "python", "module", None),
+        ("pythoncode", "python", "class", "Foo"),
+        ("inline", "cpp", "toplevel", None),
+        ("pythoncode", "python", "module", None),
+    ]
+    assert all(b.multiline for b in scan(SAMPLE))
+
+
+def test_scan_ignores_directives_in_comments_and_code():
+    src = "/* %pythoncode %{ no %} */\n// %extend X {\n%{\n// %pythoncode\n%}\n"
+    assert kinds(src) == [("header", "cpp", "toplevel", None)]
+
+
+def test_shadow_maps_lines_back_and_absolutizes_imports():
+    shadow = build_shadow(SAMPLE, scan(SAMPLE), module="pkg.demo.demo")
+    text = shadow.text
+    assert "from pkg.demo import _helpers" in text
+    assert "from pkg.demo.demo import *" in text
+    assert "class _swigfmt_Foo_L" in text and "(Foo):" in text
+    src_lines = SAMPLE.splitlines()
+    for k, origin in enumerate(shadow.linemap, 1):
+        if origin is None:
+            continue
+        shadow_line = shadow.lines[k - 1]
+        if shadow_line.strip() and "from pkg" not in shadow_line:
+            line, _ = shadow.to_source(k, 1) or (0, 0)
+            assert src_lines[line - 1].strip() == shadow_line.strip()
+    # Column mapping: "hello" is at column 9 in the .i file and in the shadow
+    k = next(i for i, ln in enumerate(shadow.lines, 1) if "def hello" in ln)
+    col = shadow.lines[k - 1].index("hello") + 1
+    line, mapped_col = shadow.to_source(k, col)  # ty: ignore[not-iterable]
+    assert src_lines[line - 1][mapped_col - 1 :].startswith("hello")
+
+
+@pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff not installed")
+def test_format_python_is_idempotent_and_keeps_indent(tmp_path: Path):
+    path = tmp_path / "demo.i"
+    first = format_source(SAMPLE, path)
+    assert first.ok, first.errors
+    assert 'x = Foo().hello("a")\n' in first.text
+    assert "\n    def hello(self, name: str) -> str:\n" in first.text
+    assert "$action" in first.text  # C++ untouched without cpp=True
+    assert format_source(first.text, path).text == first.text
+
+
+@pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff not installed")
+def test_format_reports_python_syntax_errors(tmp_path: Path):
+    src = "%pythoncode %{\ndef broken(:\n%}\n"
+    res = format_source(src, tmp_path / "bad.i")
+    assert res.text == src
+    assert res.errors and res.errors[0][0] == 2
+
+
+@pytest.mark.skipif(shutil.which("clang-format") is None, reason="clang-format not installed")
+def test_format_cpp_preserves_swig_placeholders(tmp_path: Path):
+    res = format_source(SAMPLE, tmp_path / "demo.i", cpp=True)
+    assert res.ok, res.errors
+    for token in ("$action", "$result", "$1_dim0"):
+        assert token in res.text
+    assert "SWIGFMT_" not in res.text
+    assert format_source(res.text, tmp_path / "demo.i", cpp=True).text == res.text
