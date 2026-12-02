@@ -2,10 +2,16 @@
 
 Format and check the Python and C++ embedded in SWIG interface (`.i`) files with ruff, ty and clang-format.
 
-Install it once as a global tool (editable, so changes here apply immediately):
+Install it as a global tool from GitHub:
 
 ```sh
-uv tool install -e ~/repositories/swigfmt
+uv tool install git+https://github.com/arthursn/swigfmt
+```
+
+Or add it to a project's dev dependencies, so the VS Code extension finds it in `.venv`:
+
+```sh
+uv add --dev git+https://github.com/arthursn/swigfmt
 ```
 
 Then, from a project containing `.i` files:
@@ -26,6 +32,8 @@ How it works:
 
   Undefined names: map each `.i` file to its generated module in `[tool.swigfmt.modules]` so its names are star-imported. List anything that still only exists in SWIG's final output (e.g. underscore names such as `_example`, which `import *` skips) in `symbols`; each is declared as `Any` in the shadow module.
 - **format** sorts the imports of each Python block (`ruff check --select I --fix`, using your isort settings; turn off with `--no-sort-imports` or `sort_imports = false`), then runs `ruff format` on it and puts the result back at the block's original indent, using the project's ruff settings. `--cpp` (or `cpp = true`) also runs clang-format on `%{ %}`, `%inline`, `%typemap` and `%exception` bodies. `$1`/`$result`/`$action` are protected first. clang-format sorts `#include`s unless your `.clang-format` sets `SortIncludes: Never`.
+
+A complete, buildable project is in [`example/`](example/README.md).
 
 Configuration goes in `pyproject.toml`:
 
@@ -54,4 +62,5 @@ By default it runs the workspace's `.venv/bin/swigfmt` if present, otherwise `sw
 
 ```sh
 uv run pytest
+uv tool install -e .   # use this checkout as the global swigfmt; edits apply immediately
 ```

@@ -1,0 +1,6 @@
+# SWIG / build output
+example_wrap.cpp
+mypkg/example.py
+mypkg/_example*.so
+mypkg/_example*.pyd
+build/

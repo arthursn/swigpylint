@@ -17,7 +17,7 @@ swigfmt builds a *shadow* Python module from the Python blocks of the `.i` file.
 
 ## Requirements
 
-- The `swigfmt` CLI, either in the workspace's `.venv` or on `PATH`, for example `uv tool install -e <path to swigfmt>`. ruff and ty come with it. Install clang-format to format C++ blocks.
+- The `swigfmt` CLI, either in the workspace's `.venv` or on `PATH`, for example `uv tool install git+https://github.com/arthursn/swigfmt` or `uv add --dev git+https://github.com/arthursn/swigfmt`. ruff and ty come with it. Install clang-format to format C++ blocks.
 - For type checking, the SWIG-generated Python module must be built, because ty and Pylance resolve names from it.
 - Optional: the Python extension and Pylance, for the interpreter, go to definition, hover and semantic highlighting.
 

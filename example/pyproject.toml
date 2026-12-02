@@ -1,0 +1,37 @@
+[project]
+name = "swigfmt-example"
+version = "0.1.0"
+description = "Example SWIG project for swigfmt"
+requires-python = ">=3.11"
+
+[dependency-groups]
+dev = ["swigfmt"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mypkg"]
+
+[tool.uv]
+# Rebuild the extension when the interface or the C++ header changes.
+cache-keys = [{ file = "example.i" }, { file = "include/shapes.h" }, { file = "setup.py" }]
+
+[tool.uv.sources]
+swigfmt = { path = "..", editable = true }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.swigfmt]
+files = ["example.i"]
+cpp = true           # also clang-format the C++ blocks (%exception, %{ %} ...)
+sort_imports = true
+symbols = []         # names that only exist in SWIG's final output (declared as Any)
+
+[tool.swigfmt.modules]
+"example.i" = "mypkg.example"
