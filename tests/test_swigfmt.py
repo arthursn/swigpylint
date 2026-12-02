@@ -187,3 +187,57 @@ def test_check_symbols_are_defined(tmp_path: Path):
 def test_shadow_rejects_invalid_symbols():
     with pytest.raises(ValueError, match="not-a-name"):
         build_shadow("", [], symbols=["not-a-name"])
+
+
+def _apply(src: str, edits: list[dict]) -> str:
+    lines = src.splitlines(keepends=True)
+    starts = [0]
+    for ln in lines:
+        starts.append(starts[-1] + len(ln))
+
+    def offset(line: int, col: int) -> int:
+        return starts[line - 1] + col - 1
+
+    for e in sorted(edits, key=lambda e: (e["line"], e["column"]), reverse=True):
+        a, b = offset(e["line"], e["column"]), offset(e["end_line"], e["end_column"])
+        src = src[:a] + e["content"] + src[b:]
+    return src
+
+
+def test_check_maps_ruff_fixes_to_interface(tmp_path: Path):
+    from swigfmt.check import check_file
+
+    _ruff_or_skip()
+    (tmp_path / "pyproject.toml").write_text('[tool.ruff.lint]\nselect = ["F", "I"]\n', encoding="utf-8")
+    src = textwrap.dedent(
+        """\
+        %module fx
+        %pythonbegin %{
+        from . import _helper
+        %}
+        %pythoncode %{
+            import os
+            X = 1
+        %}
+        %extend Foo {
+        %pythoncode %{
+                def f(self):
+                    import sys
+                    import json
+                    return json, sys
+        %}
+        };
+        """
+    )
+    path = tmp_path / "fx.i"
+    path.write_text(src, encoding="utf-8")
+    diags = {d.code: d for d in check_file(path, tmp_path, module="pkg.fx", use_ty=False)}
+
+    by_line = {d.line: d for d in check_file(path, tmp_path, module="pkg.fx", use_ty=False) if d.code == "F401"}
+    # The absolutized `from . import` line can still be deleted whole.
+    assert "from . import _helper" not in _apply(src, by_line[3].fix["edits"])
+    fixed = _apply(src, by_line[6].fix["edits"])
+    assert "import os" not in fixed and "    X = 1\n" in fixed
+
+    sort = _apply(src, diags["I001"].fix["edits"])
+    assert "            import json\n            import sys\n            return json, sys\n" in sort

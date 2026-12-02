@@ -10,6 +10,11 @@ const vscode = require("vscode");
 let output;
 /** @type {vscode.DiagnosticCollection} */
 let diagnostics;
+/**
+ * Ruff fixes per document, valid only while the document is at `version`.
+ * @type {Map<string, { version: number, entries: { diag: vscode.Diagnostic, fix: any }[] }>}
+ */
+const fixes = new Map();
 
 /**
  * Resolve the swigfmt command for a document: setting > workspace venv > PATH.
@@ -59,6 +64,8 @@ function runSwigfmt(doc, args, stdin, token) {
 /** @param {vscode.TextDocument} doc */
 async function check(doc) {
   if (doc.languageId !== "swig" || doc.uri.scheme !== "file") return;
+  // check reads the file on disk: fixes only line up with an unmodified buffer.
+  const version = doc.isDirty ? -1 : doc.version;
   let result;
   try {
     result = await runSwigfmt(doc, ["check", "--output-format", "json", doc.uri.fsPath]);
@@ -79,13 +86,10 @@ async function check(doc) {
     output.appendLine(`swigfmt: cannot parse check output: ${err}\n${result.stdout}`);
     return;
   }
+  /** @type {{ diag: vscode.Diagnostic, fix: any }[]} */
+  const entries = [];
   const diags = items.map((d) => {
-    const range = new vscode.Range(
-      Math.max(0, d.line - 1),
-      Math.max(0, d.column - 1),
-      Math.max(0, d.end_line - 1),
-      Math.max(0, d.end_column - 1),
-    );
+    const range = toRange(d.line, d.column, d.end_line, d.end_column);
     const diag = new vscode.Diagnostic(
       range,
       d.message,
@@ -93,9 +97,81 @@ async function check(doc) {
     );
     diag.source = d.source;
     diag.code = d.code;
+    if (d.source === "ruff" && d.code !== "syntax-error" && d.code !== "invalid-syntax") {
+      entries.push({ diag, fix: d.fix ?? null });
+    }
     return diag;
   });
   diagnostics.set(doc.uri, diags);
+  fixes.set(doc.uri.toString(), { version, entries });
+}
+
+/** 1-based (line, column) pairs from swigfmt to a vscode.Range. */
+function toRange(line, column, endLine, endColumn) {
+  return new vscode.Range(
+    Math.max(0, line - 1),
+    Math.max(0, column - 1),
+    Math.max(0, endLine - 1),
+    Math.max(0, endColumn - 1),
+  );
+}
+
+/** @param {vscode.Diagnostic} a @param {vscode.Diagnostic} b */
+function sameDiagnostic(a, b) {
+  return a.range.isEqual(b.range) && a.message === b.message && String(a.code) === String(b.code);
+}
+
+/** @type {vscode.CodeActionProvider} */
+const quickFixes = {
+  provideCodeActions(doc, _range, context) {
+    const known = fixes.get(doc.uri.toString());
+    if (!known || known.version !== doc.version) return [];
+    /** @type {vscode.CodeAction[]} */
+    const actions = [];
+    for (const diag of context.diagnostics) {
+      const entry = known.entries.find((e) => sameDiagnostic(e.diag, diag));
+      if (!entry) continue;
+      const { fix } = entry;
+      if (fix) {
+        const unsafe = fix.applicability !== "safe";
+        const action = new vscode.CodeAction(
+          `Ruff (${diag.code}): ${fix.message}${unsafe ? " (unsafe)" : ""}`,
+          vscode.CodeActionKind.QuickFix,
+        );
+        action.edit = new vscode.WorkspaceEdit();
+        for (const e of fix.edits) {
+          action.edit.replace(doc.uri, toRange(e.line, e.column, e.end_line, e.end_column), e.content);
+        }
+        action.diagnostics = [diag];
+        action.isPreferred = !unsafe;
+        actions.push(action);
+      }
+      actions.push(noqaAction(doc, diag));
+    }
+    return actions;
+  },
+};
+
+/** Append `# noqa: CODE` to the diagnostic's line (or extend an existing noqa list). */
+function noqaAction(doc, diag) {
+  const line = doc.lineAt(diag.range.start.line);
+  const code = String(diag.code);
+  const existing = /#\s*noqa:\s*([A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)/.exec(line.text);
+  const action = new vscode.CodeAction(`Ruff (${code}): Disable for this line`, vscode.CodeActionKind.QuickFix);
+  action.edit = new vscode.WorkspaceEdit();
+  if (existing) {
+    const end = new vscode.Position(line.lineNumber, existing.index + existing[0].length);
+    action.edit.insert(doc.uri, end, `, ${code}`);
+  } else {
+    const trimmed = line.text.trimEnd();
+    action.edit.replace(
+      doc.uri,
+      new vscode.Range(line.lineNumber, trimmed.length, line.lineNumber, line.text.length),
+      `  # noqa: ${code}`,
+    );
+  }
+  action.diagnostics = [diag];
+  return action;
 }
 
 /** @type {vscode.DocumentFormattingEditProvider} */
@@ -139,7 +215,13 @@ function activate(context) {
     vscode.languages.registerDocumentFormattingEditProvider({ language: "swig" }, formatter),
     vscode.workspace.onDidSaveTextDocument((doc) => onSave() && check(doc)),
     vscode.workspace.onDidOpenTextDocument((doc) => onSave() && check(doc)),
-    vscode.workspace.onDidCloseTextDocument((doc) => diagnostics.delete(doc.uri)),
+    vscode.languages.registerCodeActionsProvider({ language: "swig" }, quickFixes, {
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    }),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      diagnostics.delete(doc.uri);
+      fixes.delete(doc.uri.toString());
+    }),
     vscode.commands.registerCommand("swigfmt.check", () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (doc) check(doc);

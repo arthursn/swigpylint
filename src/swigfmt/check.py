@@ -23,6 +23,8 @@ class Diagnostic:
     source: str  # "ruff" | "ty" | "swigfmt"
     code: str
     message: str
+    # {"message", "applicability", "edits": [{"line", "column", "end_line", "end_column", "content"}]}
+    fix: dict | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -68,6 +70,57 @@ def _mapped(
     return Diagnostic(display, start[0], start[1], end[0], end[1], **kw)
 
 
+def _map_point(shadow: Shadow, line: int, col: int) -> tuple[int, int] | None:
+    """Like ``Shadow.to_source`` but keeps line starts at column 1 and allows "start of the next line"."""
+    lm = shadow.linemap
+    if 1 <= line <= len(lm) and (origin := lm[line - 1]) is not None:
+        return origin[0], 1 if col == 1 else max(1, col + origin[1])
+    if col == 1 and 2 <= line <= len(lm) + 1 and (prev := lm[line - 2]) is not None:
+        return prev[0] + 1, 1
+    return None
+
+
+def _shift_indent(text: str, delta: int) -> str:
+    if delta == 0 or not text.strip():
+        return text
+    if delta > 0:
+        return " " * delta + text
+    return text[min(-delta, len(text) - len(text.lstrip(" "))) :]
+
+
+def _map_fix(shadow: Shadow, fix: dict | None) -> dict | None:
+    """Map a ruff fix from shadow to .i coordinates; None if it touches generated or rewritten lines."""
+    if not fix or not fix.get("edits"):
+        return None
+    edits = []
+    for e in fix["edits"]:
+        (sl, sc), (el, ec) = (
+            (e["location"]["row"], e["location"]["column"]),
+            (e["end_location"]["row"], e["end_location"]["column"]),
+        )
+        first = shadow.linemap[sl - 1] if 1 <= sl <= len(shadow.linemap) else None
+        if first is None:
+            return None
+        # Every touched shadow line must be a verbatim, contiguous line of the same block.
+        for ln in range(sl, max(sl, el if ec > 1 else el - 1) + 1):
+            origin = shadow.linemap[ln - 1] if ln <= len(shadow.linemap) else None
+            if origin is None or origin[0] != first[0] + (ln - sl):
+                return None
+            # A rewritten (absolutized) line may only be deleted whole: its text differs from the .i.
+            if ln - 1 in shadow.rewritten and not (e["content"] == "" and sc == 1 and ec == 1 and ln < el):
+                return None
+        start, end = _map_point(shadow, sl, sc), _map_point(shadow, el, ec)
+        if start is None or end is None:
+            return None
+        delta = first[1]
+        parts = e["content"].split("\n")
+        parts = [p if k == 0 and sc != 1 else _shift_indent(p, delta) for k, p in enumerate(parts)]
+        edits.append(
+            {"line": start[0], "column": start[1], "end_line": end[0], "end_column": end[1], "content": "\n".join(parts)}
+        )
+    return {"message": fix.get("message") or "", "applicability": fix.get("applicability", "safe"), "edits": edits}
+
+
 # Same split as ruff's language server: only these rules (and syntax errors) are errors.
 # Ruff's JSON "severity" field says "error" for every rule, so it can't be used.
 # Syntax errors have code None in older ruff and "invalid-syntax" in newer ruff.
@@ -95,6 +148,7 @@ def run_ruff(shadow: Shadow, file: Path, display: str, root: Path) -> list[Diagn
             message=item["message"],
         )
         if d:
+            d.fix = _map_fix(shadow, item.get("fix"))
             diags.append(d)
     return diags
 

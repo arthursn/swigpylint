@@ -45,6 +45,7 @@ symbols = ["_example"]   # names that only exist in SWIG's final output
 
 - the `swig` language, with Python and C++ highlighting inside the embedded blocks and `$var` highlighting;
 - diagnostics on open and save;
+- ruff quick fixes (mapped back from the shadow module) and "Disable for this line" (`# noqa: CODE`). They are offered only while the buffer matches the last check, so save to refresh them;
 - Format Document.
 
 ```sh

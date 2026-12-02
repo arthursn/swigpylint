@@ -30,12 +30,16 @@ class Shadow:
     lines: list[str] = field(default_factory=list)
     # shadow line index (0-based) -> (source line 1-based, column delta) or None
     linemap: list[tuple[int, int] | None] = field(default_factory=list)
+    # shadow line indices (0-based) whose text differs from the .i (absolutized imports)
+    rewritten: set[int] = field(default_factory=set)
 
     @property
     def text(self) -> str:
         return "\n".join(self.lines) + "\n"
 
-    def add(self, line: str, origin: tuple[int, int] | None = None) -> None:
+    def add(self, line: str, origin: tuple[int, int] | None = None, *, rewritten: bool = False) -> None:
+        if rewritten:
+            self.rewritten.add(len(self.lines))
         self.lines.append(line)
         self.linemap.append(origin)
 
@@ -80,7 +84,7 @@ def _add_block(shadow: Shadow, src: str, block: Block, indent: int, package: str
     prefix = " " * indent
     for k, ln in enumerate(lines):
         ln, shift = _absolutize(ln, package)
-        shadow.add(prefix + ln if ln.strip() else "", (block.content_line + k, orig - indent + shift))
+        shadow.add(prefix + ln if ln.strip() else "", (block.content_line + k, orig - indent + shift), rewritten=shift != 0)
 
 
 def has_code(src: str, block: Block) -> bool:
