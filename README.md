@@ -46,14 +46,16 @@ symbols = ["_example"]   # names that only exist in SWIG's final output
 - the `swig` language, with Python and C++ highlighting inside the embedded blocks and `$var` highlighting;
 - diagnostics on open and save;
 - ruff quick fixes (mapped back from the shadow module) and "Disable for this line" (`# noqa: CODE`). They are offered only while the buffer matches the last check, so save to refresh them;
-- Format Document.
+- Format Document;
+- Pylance features in Python blocks: go to definition (Ctrl+click), hover and semantic highlighting. The extension keeps a copy of the shadow module, `.swigfmt/<name>_i_lsp.py`, in sync with the buffer, asks Pylance about it and maps the answers back. Turn this off with `swigfmt.languageFeatures`;
+- the active Python interpreter next to the language indicator, e.g. `SWIG (Python 3.14.6)`. It comes from the Python extension, and is also passed to ty (`swigfmt check --python`), so ty and Pylance see the same environment. Click it to change the interpreter.
 
 ```sh
 cd vscode && npx @vscode/vsce package --allow-missing-repository --skip-license
 code --install-extension swigfmt-0.1.0.vsix
 ```
 
-By default it runs the workspace's `.venv/bin/swigfmt` if present, otherwise `swigfmt` on PATH; override this with `swigfmt.command`. The embedded regions get highlighting, comment toggling and brackets. Completion and hover from Pylance or C++ IntelliSense don't work inside them: VS Code can't run a language server on part of a file without a proxy. `SWIG: Show Shadow Python Module` opens the shadow module, which does get full Pylance.
+By default it runs the workspace's `.venv/bin/swigfmt` if present, otherwise `swigfmt` on PATH; override this with `swigfmt.command`. The embedded regions get highlighting, comment toggling and brackets. Completion, rename and references aren't forwarded yet, and C++ blocks get no IntelliSense. `SWIG: Show Shadow Python Module` opens the shadow module, which gets all of Pylance.
 
 ## Development
 

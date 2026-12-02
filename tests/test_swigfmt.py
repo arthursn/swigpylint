@@ -241,3 +241,41 @@ def test_check_maps_ruff_fixes_to_interface(tmp_path: Path):
 
     sort = _apply(src, diags["I001"].fix["edits"])
     assert "            import json\n            import sys\n            return json, sys\n" in sort
+
+
+def test_shadow_editor_json_from_stdin(tmp_path: Path, monkeypatch, capsys):
+    import io
+    import json
+
+    from swigfmt.cli import main
+
+    (tmp_path / "pyproject.toml").write_text("[tool.swigfmt]\n", encoding="utf-8")
+    path = tmp_path / "ed.i"
+    src = "%module ed\n%pythoncode %{\n    def f():\n        return 1\n%}\n"
+    monkeypatch.setattr("sys.stdin", io.StringIO(src))
+    assert main(["shadow", "--stdin-filename", str(path), "--editor", "--output-format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["path"] == str((tmp_path / ".swigfmt" / "ed_i_lsp.py").resolve())
+    assert (tmp_path / ".swigfmt" / ".gitignore").is_file()
+    lines = data["text"].split("\n")
+    assert lines[0].startswith("# type: ignore")
+    k = next(i for i, ln in enumerate(lines) if ln.startswith("def f"))
+    src_line, delta = data["linemap"][k]
+    assert src.splitlines()[src_line - 1] == "    def f():" and delta == 4
+
+
+def test_check_passes_python_to_ty(tmp_path: Path, monkeypatch):
+    from swigfmt import check
+
+    calls = []
+
+    def fake_run(args, **kw):
+        calls.append(args)
+        return type("P", (), {"returncode": 0, "stdout": "[]", "stderr": ""})()
+
+    monkeypatch.setattr(check, "run", fake_run)
+    monkeypatch.setattr(check, "find_tool", lambda name: name)
+    path = tmp_path / "py.i"
+    path.write_text("%module py\n%pythoncode %{\nx = 1\n%}\n", encoding="utf-8")
+    check.check_file(path, tmp_path, module=None, python="/venv/bin/python", use_ruff=False)
+    assert calls and calls[0][0] == "ty" and calls[0][calls[0].index("--python") + 1] == "/venv/bin/python"

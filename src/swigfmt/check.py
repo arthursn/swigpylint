@@ -6,6 +6,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from .extract import scan
 from .shadow import Shadow, build_shadow
@@ -34,22 +35,28 @@ class Diagnostic:
         return f"{self.path}:{self.line}:{self.column}: {self.severity}: [{self.source}] {code}{self.message}"
 
 
-def shadow_path(path: Path, root: Path) -> Path:
+def shadow_path(path: Path, root: Path, suffix: str = "_i") -> Path:
     try:
         rel = path.resolve().relative_to(root.resolve())
         stem = "__".join(rel.with_suffix("").parts)
     except ValueError:
         stem = path.stem
-    return root / ".swigfmt" / f"{stem}_i.py"
+    return root / ".swigfmt" / f"{stem}{suffix}.py"
+
+
+def ensure_shadow_dir(root: Path) -> Path:
+    out = root / ".swigfmt"
+    out.mkdir(parents=True, exist_ok=True)
+    gitignore = out / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text("*\n", encoding="utf-8")
+    return out
 
 
 def write_shadow(src: str, path: Path, root: Path, module: str | None, symbols: Sequence[str] = ()) -> tuple[Shadow, Path]:
     shadow = build_shadow(src, scan(src), module=module, source_name=path.name, symbols=symbols)
     out = shadow_path(path, root)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    gitignore = out.parent / ".gitignore"
-    if not gitignore.exists():
-        gitignore.write_text("*\n", encoding="utf-8")
+    ensure_shadow_dir(root)
     out.write_text(shadow.text, encoding="utf-8")
     return shadow, out
 
@@ -61,7 +68,7 @@ def _mapped(
     col: int,
     end_line: int,
     end_col: int,
-    **kw: str,
+    **kw: Any,
 ) -> Diagnostic | None:
     start = shadow.to_source(line, col)
     if start is None:
@@ -161,8 +168,11 @@ def _strip_prefix(message: str, code: str) -> str:
 TY_SEVERITY = {"blocker": "error", "critical": "error", "major": "error", "minor": "warning", "info": "warning"}
 
 
-def run_ty(shadow: Shadow, file: Path, display: str, root: Path) -> list[Diagnostic]:
-    proc = run([find_tool("ty"), "check", "--output-format", "gitlab", "--no-progress", str(file)], cwd=root)
+def run_ty(shadow: Shadow, file: Path, display: str, root: Path, python: str | None = None) -> list[Diagnostic]:
+    cmd = [find_tool("ty"), "check", "--output-format", "gitlab", "--no-progress"]
+    if python:
+        cmd += ["--python", python]
+    proc = run([*cmd, str(file)], cwd=root)
     if proc.returncode not in (0, 1):
         raise ToolError(proc.stderr.strip() or proc.stdout.strip())
     diags = []
@@ -193,6 +203,7 @@ def check_file(
     *,
     module: str | None,
     symbols: Sequence[str] = (),
+    python: str | None = None,
     display: str | None = None,
     use_ruff: bool = True,
     use_ty: bool = True,
@@ -204,6 +215,6 @@ def check_file(
     if use_ruff:
         diags += run_ruff(shadow, file, display, root)
     if use_ty:
-        diags += run_ty(shadow, file, display, root)
+        diags += run_ty(shadow, file, display, root, python)
     diags.sort(key=lambda d: (d.line, d.column, d.source))
     return diags

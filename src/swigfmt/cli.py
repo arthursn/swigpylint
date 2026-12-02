@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .check import check_file
+from .check import check_file, ensure_shadow_dir, shadow_path
 from .config import Config, load_config
 from .extract import SwigScanError, scan
 from .fmt import format_source
@@ -86,6 +86,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             cfg.root,
             module=args.module or cfg.module_for(path),
             symbols=cfg.symbols,
+            python=args.python,
             display=_display(path),
             use_ruff=not args.no_ruff,
             use_ty=not args.no_ty,
@@ -103,15 +104,32 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_shadow(args: argparse.Namespace) -> int:
-    path = Path(args.path)
+    if not (args.path or args.stdin_filename):
+        sys.exit("swigfmt shadow: give a path or --stdin-filename")
+    path = Path(args.stdin_filename or args.path)
     cfg = load_config(path)
-    src = path.read_text(encoding="utf-8")
+    src = sys.stdin.read() if args.stdin_filename else path.read_text(encoding="utf-8")
     shadow = build_shadow(src, scan(src), module=args.module or cfg.module_for(path), source_name=path.name, symbols=cfg.symbols)
-    if args.map:
+    info: dict = {"text": "", "linemap": shadow.linemap, "rewritten": sorted(shadow.rewritten)}
+    if args.editor:
+        # Pylance only provides features for this copy: keep its diagnostics out of the Problems panel.
+        shadow.lines[0] = "# type: ignore  " + shadow.lines[0]
+        ensure_shadow_dir(cfg.root)
+        info["path"] = str(shadow_path(path, cfg.root, "_i_lsp").resolve())
+    info["text"] = shadow.text
+    if args.output:
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if (out.read_text(encoding="utf-8") if out.is_file() else None) != shadow.text:
+            out.write_text(shadow.text, encoding="utf-8")
+    if args.output_format == "json":
+        json.dump(info, sys.stdout)
+        sys.stdout.write("\n")
+    elif args.map:
         for k, (line, origin) in enumerate(zip(shadow.lines, shadow.linemap), 1):
             where = f"{origin[0]:>5}" if origin else "    -"
             print(f"{k:>5} <- {where} | {line}")
-    else:
+    elif not args.output:
         sys.stdout.write(shadow.text)
     return 0
 
@@ -146,11 +164,20 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--module", help="SWIG-generated Python module to star-import (overrides config)")
     c.add_argument("--no-ruff", action="store_true")
     c.add_argument("--no-ty", action="store_true")
+    c.add_argument("--python", help="Python interpreter or environment ty should use")
     c.set_defaults(func=cmd_check)
 
     s = sub.add_parser("shadow", help="print the generated shadow Python module")
-    s.add_argument("path")
+    s.add_argument("path", nargs="?")
     s.add_argument("--module")
+    s.add_argument("--stdin-filename", help="read the .i source from stdin; config is resolved from this path")
+    s.add_argument("--output", help="write the shadow module to this file")
+    s.add_argument("--output-format", choices=["text", "json"], default="text", help="json: {text, linemap, rewritten[, path]}")
+    s.add_argument(
+        "--editor",
+        action="store_true",
+        help="copy for Pylance: mark it `# type: ignore` and report its path (.swigfmt/<name>_i_lsp.py) in json",
+    )
     s.add_argument("--map", action="store_true", help="show the shadow -> .i line mapping")
     s.set_defaults(func=cmd_shadow)
 

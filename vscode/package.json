@@ -48,6 +48,11 @@
           "default": true,
           "description": "Run `swigfmt check` when a SWIG file is opened or saved."
         },
+        "swigfmt.languageFeatures": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Forward go to definition, hover and semantic highlighting in Python blocks to Pylance, through a shadow module in `.swigfmt/`."
+        },
         "swigfmt.formatCpp": {
           "type": ["boolean", "null"],
           "default": null,

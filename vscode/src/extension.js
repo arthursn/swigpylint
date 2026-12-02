@@ -5,6 +5,8 @@ const cp = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
+const { activatePylance } = require("./pylance");
+const { getPython, watchPython, onDidChangePython } = require("./python");
 
 /** @type {vscode.OutputChannel} */
 let output;
@@ -66,9 +68,11 @@ async function check(doc) {
   if (doc.languageId !== "swig" || doc.uri.scheme !== "file") return;
   // check reads the file on disk: fixes only line up with an unmodified buffer.
   const version = doc.isDirty ? -1 : doc.version;
+  const python = await getPython(doc.uri);
+  const args = ["check", "--output-format", "json", ...(python ? ["--python", python.path] : []), doc.uri.fsPath];
   let result;
   try {
-    result = await runSwigfmt(doc, ["check", "--output-format", "json", doc.uri.fsPath]);
+    result = await runSwigfmt(doc, args);
   } catch (err) {
     output.appendLine(`swigfmt check failed to start: ${err}`);
     return;
@@ -239,6 +243,33 @@ function activate(context) {
     }),
   );
   vscode.workspace.textDocuments.forEach((doc) => onSave() && check(doc));
+
+  activatePylance(context, runSwigfmt, output);
+
+  // "SWIG (Python 3.14.6)": sits right of the language indicator (priority 100.1).
+  const status = vscode.window.createStatusBarItem("swigfmt.python", vscode.StatusBarAlignment.Right, 100.05);
+  status.name = "SWIG Python Interpreter";
+  status.command = "python.setInterpreter";
+  const updateStatus = async () => {
+    const doc = vscode.window.activeTextEditor?.document;
+    if (!doc || doc.languageId !== "swig") return status.hide();
+    const python = await getPython(doc.uri);
+    if (vscode.window.activeTextEditor?.document !== doc) return;
+    if (!python) return status.hide();
+    status.text = `(Python ${python.version ?? "?"})`;
+    status.tooltip = `${python.name ? `${python.name}: ` : ""}${python.path}\nUsed by ty and Pylance for this SWIG file. Click to change.`;
+    status.show();
+  };
+  context.subscriptions.push(
+    status,
+    vscode.window.onDidChangeActiveTextEditor(updateStatus),
+    onDidChangePython(() => {
+      updateStatus();
+      vscode.workspace.textDocuments.forEach((doc) => onSave() && check(doc));
+    }),
+  );
+  watchPython().then((d) => context.subscriptions.push(d));
+  updateStatus();
 }
 
 function deactivate() {}
