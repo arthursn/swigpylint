@@ -1,6 +1,6 @@
 [project]
 name = "swigfmt"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Format (ruff/clang-format) and check (ruff/ty) code embedded in SWIG interface files"
 requires-python = ">=3.9"
 dependencies = ["ruff>=0.6", "ty>=0.0.1a1", "tomli>=2; python_version < '3.11'"]
@@ -12,8 +12,11 @@ swigfmt = "swigfmt.cli:main"
 dev = ["pytest>=8"]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"  # from git tags: v0.1.0 -> 0.1.0, later commits -> 0.1.1.devN+g<hash>
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/swigfmt"]
