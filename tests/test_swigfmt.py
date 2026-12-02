@@ -279,3 +279,9 @@ def test_check_passes_python_to_ty(tmp_path: Path, monkeypatch):
     path.write_text("%module py\n%pythoncode %{\nx = 1\n%}\n", encoding="utf-8")
     check.check_file(path, tmp_path, module=None, python="/venv/bin/python", use_ruff=False)
     assert calls and calls[0][0] == "ty" and calls[0][calls[0].index("--python") + 1] == "/venv/bin/python"
+
+
+def test_pythonappend_val_is_any():
+    src = "%pythonappend Foo::name %{\n    val = val.upper()\n%}\n"
+    text = build_shadow(src, scan(src)).text
+    assert "val: _swigfmt_Any = None" in text

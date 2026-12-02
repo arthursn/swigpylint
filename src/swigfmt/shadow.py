@@ -144,6 +144,10 @@ def build_shadow(
             shadow.add("    __repr__ = object.__repr__  # SWIG proxies always define __repr__")
             _add_block(shadow, src, b, 4, package)
         else:  # function (pythonprepend/pythonappend)
-            shadow.add(f"def _swigfmt_{b.directive}_L{b.line}(self, *args, val=None, **kwargs):")
+            # `val` is the wrapped call's return value in %pythonappend: its type is unknown here.
+            shadow.add(
+                f"def _swigfmt_{b.directive}_L{b.line}"
+                "(self, *args: _swigfmt_Any, val: _swigfmt_Any = None, **kwargs: _swigfmt_Any):"
+            )
             _add_block(shadow, src, b, 4, package)
     return shadow
