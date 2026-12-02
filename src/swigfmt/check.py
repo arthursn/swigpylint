@@ -67,6 +67,12 @@ def _mapped(
     return Diagnostic(display, start[0], start[1], end[0], end[1], **kw)
 
 
+# Same split as ruff's language server: only these rules (and syntax errors) are errors.
+# Ruff's JSON "severity" field says "error" for every rule, so it can't be used.
+# Syntax errors have code None in older ruff and "invalid-syntax" in newer ruff.
+RUFF_ERROR_CODES = {"F821", "E902", "invalid-syntax"}
+
+
 def run_ruff(shadow: Shadow, file: Path, display: str, root: Path) -> list[Diagnostic]:
     proc = run([find_tool("ruff"), "check", "--no-fix", "--output-format", "json", str(file)], cwd=root)
     if proc.returncode not in (0, 1):
@@ -74,6 +80,7 @@ def run_ruff(shadow: Shadow, file: Path, display: str, root: Path) -> list[Diagn
     diags = []
     for item in json.loads(proc.stdout or "[]"):
         loc, end = item["location"], item.get("end_location") or item["location"]
+        code = item.get("code")
         d = _mapped(
             shadow,
             display,
@@ -81,9 +88,9 @@ def run_ruff(shadow: Shadow, file: Path, display: str, root: Path) -> list[Diagn
             loc["column"],
             end["row"],
             end["column"],
-            severity="error",
+            severity="error" if not code or code in RUFF_ERROR_CODES else "warning",
             source="ruff",
-            code=item.get("code") or "syntax-error",
+            code=code or "syntax-error",
             message=item["message"],
         )
         if d:

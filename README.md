@@ -22,7 +22,7 @@ How it works:
   - the `%pythonbegin` code;
   - `from <generated module> import *`;
   - every `%extend X { %pythoncode %{...%} }` block, wrapped in `class _stub(X):` so `self`, `super()` and `Self` resolve.
-  It runs ruff/ty on that module and maps each diagnostic back to its `.i` line and column. Type checking needs the SWIG module to be built (`mypkg/example.py`).
+  It runs ruff/ty on that module and maps each diagnostic back to its `.i` line and column. Ruff rules are reported as warnings, except syntax errors and `F821` (undefined name), which are errors, as in the ruff VS Code extension. Any ruff violation still makes `check` exit 1. Type checking needs the SWIG module to be built (`mypkg/example.py`).
 - **format** runs `ruff format` on each Python block and puts the result back at the block's original indent, using the project's ruff settings. `--cpp` (or `cpp = true`) also runs clang-format on `%{ %}`, `%inline`, `%typemap` and `%exception` bodies. `$1`/`$result`/`$action` are protected first. clang-format sorts `#include`s unless your `.clang-format` sets `SortIncludes: Never`.
 
 Configuration goes in `pyproject.toml`:

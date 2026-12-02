@@ -135,3 +135,28 @@ def test_format_cpp_preserves_swig_placeholders(tmp_path: Path):
         assert token in res.text
     assert "SWIGFMT_" not in res.text
     assert format_source(res.text, tmp_path / "demo.i", cpp=True).text == res.text
+
+
+def _ruff_or_skip() -> None:
+    from swigfmt.tools import ToolError, find_tool
+
+    try:
+        find_tool("ruff")
+    except ToolError:
+        pytest.skip("ruff not available")
+
+
+def test_check_ruff_severities(tmp_path: Path):
+    from swigfmt.check import check_file
+
+    _ruff_or_skip()
+    lint = tmp_path / "lint.i"
+    lint.write_text("%module lint\n%pythoncode %{\nimport os\nprint(undefined_name)\n%}\n", encoding="utf-8")
+    sev = {d.code: d.severity for d in check_file(lint, tmp_path, module=None, use_ty=False)}
+    assert sev.get("F401") == "warning"
+    assert sev.get("F821") == "error"
+
+    bad = tmp_path / "bad.i"
+    bad.write_text("%module bad\n%pythoncode %{\ndef f(:\n    pass\n%}\n", encoding="utf-8")
+    diags = check_file(bad, tmp_path, module=None, use_ty=False)
+    assert any(d.code in ("syntax-error", "invalid-syntax") and d.severity == "error" for d in diags)

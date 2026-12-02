@@ -87,7 +87,8 @@ def cmd_check(args: argparse.Namespace) -> int:
             print(d)
         if all_diags:
             print(f"Found {len(all_diags)} diagnostic(s).", file=sys.stderr)
-    return 1 if any(d.severity == "error" for d in all_diags) else 0
+    # Any ruff violation fails (like `ruff check`); ty warnings don't (like `ty check`).
+    return 1 if any(d.severity == "error" or d.source == "ruff" for d in all_diags) else 0
 
 
 def cmd_shadow(args: argparse.Namespace) -> int:
