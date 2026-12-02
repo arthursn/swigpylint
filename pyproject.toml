@@ -18,6 +18,16 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 source = "vcs"  # from git tags: v0.1.0 -> 0.1.0, later commits -> 0.1.1.devN+g<hash>
 
+[tool.hatch.build.targets.sdist]
+# hatch only reads the root .gitignore: keep local build output of example/ and vscode/ out.
+exclude = [
+  "example/build",
+  "example/example_wrap.cpp",
+  "example/mypkg/example.py",
+  "example/mypkg/_example*",
+  "vscode/*.vsix",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/swigfmt"]
 
