@@ -6,6 +6,7 @@ Example::
     files = ["example.i"]              # default targets when no paths are given
     cpp = false                         # also clang-format C++ blocks
     sort_imports = true                 # sort Python imports (ruff's I rules) when formatting
+    symbols = ["_example"]              # names only defined in SWIG's final output (typed as Any)
 
     [tool.swigfmt.modules]             # .i file -> SWIG-generated Python module
     "example.i" = "mypkg.example"
@@ -29,6 +30,7 @@ class Config:
     files: list[str] = field(default_factory=list)
     cpp: bool = False
     sort_imports: bool = True
+    symbols: list[str] = field(default_factory=list)
     modules: dict[str, str] = field(default_factory=dict)
 
     def module_for(self, path: Path) -> str | None:
@@ -59,5 +61,6 @@ def load_config(start: Path) -> Config:
         files=list(data.get("files", [])),
         cpp=bool(data.get("cpp", False)),
         sort_imports=bool(data.get("sort_imports", True)),
+        symbols=[str(s) for s in data.get("symbols", [])],
         modules=dict(data.get("modules", {})),
     )

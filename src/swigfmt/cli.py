@@ -85,6 +85,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             path,
             cfg.root,
             module=args.module or cfg.module_for(path),
+            symbols=cfg.symbols,
             display=_display(path),
             use_ruff=not args.no_ruff,
             use_ty=not args.no_ty,
@@ -105,7 +106,7 @@ def cmd_shadow(args: argparse.Namespace) -> int:
     path = Path(args.path)
     cfg = load_config(path)
     src = path.read_text(encoding="utf-8")
-    shadow = build_shadow(src, scan(src), module=args.module or cfg.module_for(path), source_name=path.name)
+    shadow = build_shadow(src, scan(src), module=args.module or cfg.module_for(path), source_name=path.name, symbols=cfg.symbols)
     if args.map:
         for k, (line, origin) in enumerate(zip(shadow.lines, shadow.linemap), 1):
             where = f"{origin[0]:>5}" if origin else "    -"
@@ -163,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (ToolError, SwigScanError, OSError) as exc:
+    except (ToolError, SwigScanError, OSError, ValueError) as exc:
         print(f"swigfmt: {exc}", file=sys.stderr)
         return 2
 

@@ -4,6 +4,7 @@ Layout of the shadow module::
 
     <%pythonbegin blocks>               # same position as in SWIG's output
     from <generated module> import *    # resolves SWIG-generated names
+    <symbol>: Any = ...                 # one per [tool.swigfmt] symbols entry
     <top-level %pythoncode blocks>
     class _swigfmt_<Class>_L<n>(<Class>):   # one stub per %extend block
         <class-body %pythoncode>
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import re
 import textwrap
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from .extract import Block
@@ -88,8 +90,20 @@ def has_code(src: str, block: Block) -> bool:
     return any(ln.strip() and not ln.strip().startswith("#") for ln in content.splitlines())
 
 
-def build_shadow(src: str, blocks: list[Block], module: str | None = None, source_name: str = "") -> Shadow:
-    """``module`` is the dotted name of the SWIG-generated Python module (e.g. ``mypkg.example``)."""
+def build_shadow(
+    src: str,
+    blocks: list[Block],
+    module: str | None = None,
+    source_name: str = "",
+    symbols: Sequence[str] = (),
+) -> Shadow:
+    """``module`` is the dotted name of the SWIG-generated Python module (e.g. ``mypkg.example``).
+
+    ``symbols`` are names that only exist in the final SWIG output; they are declared as ``Any``.
+    """
+    bad = [s for s in symbols if not s.isidentifier()]
+    if bad:
+        raise ValueError(f"invalid [tool.swigfmt] symbols: {', '.join(map(repr, bad))}")
     package = (module.rpartition(".")[0] or None) if module else None
     py = [b for b in blocks if b.lang == "python" and has_code(src, b)]
     shadow = Shadow()
@@ -107,6 +121,10 @@ def build_shadow(src: str, blocks: list[Block], module: str | None = None, sourc
         shadow.add("")
         shadow.add("# isort: split")
         shadow.add(f"from {module} import *")
+    if symbols:
+        shadow.add("")
+        for name in dict.fromkeys(symbols):
+            shadow.add(f"{name}: _swigfmt_Any = ...")
 
     for b in py:
         if b.directive == "pythonbegin":

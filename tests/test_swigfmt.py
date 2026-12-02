@@ -172,3 +172,18 @@ def test_format_sorts_imports_by_default(tmp_path: Path):
     assert "        import os\n        import sys\n" in res.text
     assert format_source(res.text, path).text == res.text
     assert "import sys\nimport os\n" in format_source(src, path, sort_imports=False).text
+
+
+def test_check_symbols_are_defined(tmp_path: Path):
+    from swigfmt.check import check_file
+
+    _ruff_or_skip()
+    path = tmp_path / "sym.i"
+    path.write_text("%module sym\n%pythoncode %{\ndef f():\n    return _symcore.x + Missing\n%}\n", encoding="utf-8")
+    codes = [d.message for d in check_file(path, tmp_path, module=None, symbols=["_symcore"], use_ty=False)]
+    assert codes == ["Undefined name `Missing`"]
+
+
+def test_shadow_rejects_invalid_symbols():
+    with pytest.raises(ValueError, match="not-a-name"):
+        build_shadow("", [], symbols=["not-a-name"])

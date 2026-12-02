@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -40,8 +41,8 @@ def shadow_path(path: Path, root: Path) -> Path:
     return root / ".swigfmt" / f"{stem}_i.py"
 
 
-def write_shadow(src: str, path: Path, root: Path, module: str | None) -> tuple[Shadow, Path]:
-    shadow = build_shadow(src, scan(src), module=module, source_name=path.name)
+def write_shadow(src: str, path: Path, root: Path, module: str | None, symbols: Sequence[str] = ()) -> tuple[Shadow, Path]:
+    shadow = build_shadow(src, scan(src), module=module, source_name=path.name, symbols=symbols)
     out = shadow_path(path, root)
     out.parent.mkdir(parents=True, exist_ok=True)
     gitignore = out.parent / ".gitignore"
@@ -137,13 +138,14 @@ def check_file(
     root: Path,
     *,
     module: str | None,
+    symbols: Sequence[str] = (),
     display: str | None = None,
     use_ruff: bool = True,
     use_ty: bool = True,
 ) -> list[Diagnostic]:
     display = display or str(path)
     src = path.read_text(encoding="utf-8")
-    shadow, file = write_shadow(src, path, root, module)
+    shadow, file = write_shadow(src, path, root, module, symbols)
     diags: list[Diagnostic] = []
     if use_ruff:
         diags += run_ruff(shadow, file, display, root)
