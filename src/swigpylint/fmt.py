@@ -15,11 +15,11 @@ from .tools import ToolError, clang_format, ruff_format, ruff_sort_imports
 PLACEHOLDER_RE = re.compile(r"\$[*&]?\w+")
 STATEMENT_PLACEHOLDER_RE = re.compile(r"^([ \t]*)(\$\w+)[ \t]*$", re.MULTILINE)
 
-BEGIN, END = "// swigfmt:begin", "// swigfmt:end"
+BEGIN, END = "// swigpylint:begin", "// swigpylint:end"
 
 WRAPPERS = {
-    "class": "class _swigfmt_:\n",
-    "function": "def _swigfmt_(self):\n",
+    "class": "class _swigpylint_:\n",
+    "function": "def _swigpylint_(self):\n",
 }
 
 
@@ -53,12 +53,12 @@ def _format_cpp(content: str, context: str, cpp_name: Path) -> str:
     tokens: dict[str, str] = {}
 
     def protect_stmt(m: re.Match[str]) -> str:
-        key = f"SWIGFMT_STMT_{len(tokens)}_"
+        key = f"SWIGPYLINT_STMT_{len(tokens)}_"
         tokens[key + ";"] = m.group(2)
         return f"{m.group(1)}{key};"
 
     def protect(m: re.Match[str]) -> str:
-        key = f"SWIGFMT_PH_{len(tokens)}_"
+        key = f"SWIGPYLINT_PH_{len(tokens)}_"
         tokens[key] = m.group(0)
         return key
 
@@ -66,7 +66,7 @@ def _format_cpp(content: str, context: str, cpp_name: Path) -> str:
     code = PLACEHOLDER_RE.sub(protect, code)
     if context == "body":
         # Marker comments stop clang-format from collapsing short bodies onto one line.
-        wrapped = f"void swigfmt_wrap_() {{\n{BEGIN}\n{code}{END}\n}}\n"
+        wrapped = f"void swigpylint_wrap_() {{\n{BEGIN}\n{code}{END}\n}}\n"
         lines = clang_format(wrapped, cpp_name).split("\n")
         marks = [k for k, ln in enumerate(lines) if ln.strip() in (BEGIN, END)]
         if len(marks) != 2:
@@ -74,7 +74,7 @@ def _format_cpp(content: str, context: str, cpp_name: Path) -> str:
         out = "\n".join(lines[marks[0] + 1 : marks[1]]) + "\n"
     else:
         out = clang_format(code, cpp_name)
-    # Longest keys first so SWIGFMT_PH_1_ does not clobber SWIGFMT_PH_10_
+    # Longest keys first so SWIGPYLINT_PH_1_ does not clobber SWIGPYLINT_PH_10_
     for key in sorted(tokens, key=len, reverse=True):
         out = out.replace(key, tokens[key])
     return out.strip("\n") + "\n"

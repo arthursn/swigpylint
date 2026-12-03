@@ -1,7 +1,7 @@
 {
-  "name": "swigfmt",
-  "displayName": "SWIG Interface (swigfmt)",
-  "description": "SWIG .i highlighting with embedded Python/C++, ruff/ty diagnostics and ruff/clang-format formatting via swigfmt",
+  "name": "swigpylint",
+  "displayName": "SWIG for Python (swigpylint)",
+  "description": "SWIG .i files for Python bindings: highlighting with embedded Python/C++, ruff/ty diagnostics and ruff/clang-format formatting via swigpylint",
   "version": "0.1.0",
   "publisher": "local",
   "license": "UNLICENSED",
@@ -31,43 +31,43 @@
       }
     ],
     "commands": [
-      { "command": "swigfmt.check", "title": "SWIG: Check Embedded Python (ruff + ty)" },
-      { "command": "swigfmt.showShadow", "title": "SWIG: Show Shadow Python Module" }
+      { "command": "swigpylint.check", "title": "SWIG: Check Embedded Python (ruff + ty)" },
+      { "command": "swigpylint.showShadow", "title": "SWIG: Show Shadow Python Module" }
     ],
     "configuration": {
-      "title": "swigfmt",
+      "title": "swigpylint",
       "properties": {
-        "swigfmt.command": {
+        "swigpylint.command": {
           "type": "array",
           "items": { "type": "string" },
           "default": [],
-          "markdownDescription": "Command used to run swigfmt, e.g. `[\"uv\", \"run\", \"--no-sync\", \"swigfmt\"]`. Empty: use `.venv/bin/swigfmt` of the workspace if present, otherwise `swigfmt` on PATH."
+          "markdownDescription": "Command used to run swigpylint, e.g. `[\"uv\", \"run\", \"--no-sync\", \"swigpylint\"]`. Empty: use `.venv/bin/swigpylint` of the workspace if present, otherwise `swigpylint` on PATH."
         },
-        "swigfmt.checkOnSave": {
+        "swigpylint.checkOnSave": {
           "type": "boolean",
           "default": true,
-          "description": "Run `swigfmt check` when a SWIG file is opened or saved."
+          "description": "Run `swigpylint check` when a SWIG file is opened or saved."
         },
-        "swigfmt.languageFeatures": {
+        "swigpylint.languageFeatures": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Forward go to definition, hover and semantic highlighting in Python blocks to Pylance, through a shadow module in `.swigfmt/`."
+          "markdownDescription": "Forward go to definition, hover and semantic highlighting in Python blocks to Pylance, through a shadow module in `.swigpylint/`."
         },
-        "swigfmt.formatCpp": {
+        "swigpylint.formatCpp": {
           "type": ["boolean", "null"],
           "default": null,
-          "markdownDescription": "Also clang-format C++ blocks. `null` uses `[tool.swigfmt] cpp` from pyproject.toml."
+          "markdownDescription": "Also clang-format C++ blocks. `null` uses `[tool.swigpylint] cpp` from pyproject.toml."
         },
-        "swigfmt.sortImports": {
+        "swigpylint.sortImports": {
           "type": ["boolean", "null"],
           "default": null,
-          "markdownDescription": "Sort Python imports (ruff's `I` rules) when formatting. `null` uses `[tool.swigfmt] sort_imports` from pyproject.toml (default `true`)."
+          "markdownDescription": "Sort Python imports (ruff's `I` rules) when formatting. `null` uses `[tool.swigpylint] sort_imports` from pyproject.toml (default `true`)."
         }
       }
     },
     "configurationDefaults": {
       "[swig]": {
-        "editor.defaultFormatter": "local.swigfmt"
+        "editor.defaultFormatter": "local.swigpylint"
       }
     }
   }

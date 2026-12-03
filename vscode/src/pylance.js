@@ -3,8 +3,8 @@
 
 // Forward Python language features (definition, hover, semantic tokens) from a .i file to Pylance.
 //
-// For each open .i document, `swigfmt shadow --editor` builds a shadow Python module from the buffer.
-// It is written to .swigfmt/<name>_i_lsp.py and opened (not shown) so Pylance analyses it. Positions are
+// For each open .i document, `swigpylint shadow --editor` builds a shadow Python module from the buffer.
+// It is written to .swigpylint/<name>_i_lsp.py and opened (not shown) so Pylance analyses it. Positions are
 // translated with the shadow's line map: shadow line k comes from .i line linemap[k][0], with columns
 // shifted by linemap[k][1] (the same mapping the CLI uses for diagnostics).
 
@@ -39,7 +39,7 @@ function enabled(doc) {
   return (
     doc.languageId === "swig" &&
     doc.uri.scheme === "file" &&
-    vscode.workspace.getConfiguration("swigfmt", doc.uri).get("languageFeatures", true)
+    vscode.workspace.getConfiguration("swigpylint", doc.uri).get("languageFeatures", true)
   );
 }
 
@@ -63,7 +63,7 @@ async function sync(doc) {
   const version = doc.version;
   const result = await run(doc, ["shadow", "--stdin-filename", doc.uri.fsPath, "--editor", "--output-format", "json"], doc.getText());
   if (result.code !== 0) {
-    output.appendLine(`swigfmt shadow: ${result.stderr || result.stdout}`);
+    output.appendLine(`swigpylint shadow: ${result.stderr || result.stdout}`);
     return undefined;
   }
   const data = JSON.parse(result.stdout);
@@ -107,7 +107,7 @@ async function ready(doc) {
   if (!p) {
     p = sync(doc)
       .catch((err) => {
-        output.appendLine(`swigfmt shadow failed: ${err}`);
+        output.appendLine(`swigpylint shadow failed: ${err}`);
         return undefined;
       })
       .finally(() => pending.delete(k));
@@ -239,11 +239,11 @@ function semanticTokens(legend) {
 
 /**
  * @param {vscode.ExtensionContext} context
- * @param {typeof run} runSwigfmt
+ * @param {typeof run} runSwigpylint
  * @param {vscode.OutputChannel} channel
  */
-function activatePylance(context, runSwigfmt, channel) {
-  run = runSwigfmt;
+function activatePylance(context, runSwigpylint, channel) {
+  run = runSwigpylint;
   output = channel;
   const selector = { language: "swig", scheme: "file" };
   let tokensRegistered = false;

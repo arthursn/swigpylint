@@ -2,7 +2,7 @@ __pycache__/
 *.py[oc]
 .venv/
 .pytest_cache/
-.swigfmt/
+.swigpylint/
 *.egg-info/
 dist/
 uv.lock

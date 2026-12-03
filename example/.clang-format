@@ -1,4 +1,4 @@
-# clang-format settings for the C++ blocks of example.i (swigfmt format, cpp = true).
+# clang-format settings for the C++ blocks of example.i (swigpylint format, cpp = true).
 BasedOnStyle: Google
 IndentWidth: 4
 ColumnLimit: 100

@@ -1,12 +1,12 @@
 [project]
-name = "swigfmt"
+name = "swigpylint"
 dynamic = ["version"]
 description = "Format (ruff/clang-format) and check (ruff/ty) code embedded in SWIG interface files"
 requires-python = ">=3.9"
 dependencies = ["ruff>=0.6", "ty>=0.0.1a1", "tomli>=2; python_version < '3.11'"]
 
 [project.scripts]
-swigfmt = "swigfmt.cli:main"
+swigpylint = "swigpylint.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -29,7 +29,7 @@ exclude = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/swigfmt"]
+packages = ["src/swigpylint"]
 
 [tool.ruff]
 line-length = 130

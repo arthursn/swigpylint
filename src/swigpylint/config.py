@@ -1,14 +1,14 @@
-"""``[tool.swigfmt]`` configuration from the nearest pyproject.toml.
+"""``[tool.swigpylint]`` configuration from the nearest pyproject.toml.
 
 Example::
 
-    [tool.swigfmt]
+    [tool.swigpylint]
     files = ["example.i"]              # default targets when no paths are given
     cpp = false                         # also clang-format C++ blocks
     sort_imports = true                 # sort Python imports (ruff's I rules) when formatting
     symbols = ["_example"]              # names only defined in SWIG's final output (typed as Any)
 
-    [tool.swigfmt.modules]             # .i file -> SWIG-generated Python module
+    [tool.swigpylint.modules]             # .i file -> SWIG-generated Python module
     "example.i" = "mypkg.example"
 """
 
@@ -55,7 +55,7 @@ def load_config(start: Path) -> Config:
     data: dict = {}
     if pyproject.is_file():
         with pyproject.open("rb") as fh:
-            data = tomllib.load(fh).get("tool", {}).get("swigfmt", {})
+            data = tomllib.load(fh).get("tool", {}).get("swigpylint", {})
     return Config(
         root=root,
         files=list(data.get("files", [])),

@@ -1,4 +1,4 @@
-"""swigfmt command line interface."""
+"""swigpylint command line interface."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def _targets(paths: list[str], cfg: Config) -> list[Path]:
     if paths:
         return [Path(p) for p in paths]
     if not cfg.files:
-        sys.exit("swigfmt: no files given and no [tool.swigfmt] files configured")
+        sys.exit("swigpylint: no files given and no [tool.swigpylint] files configured")
     return [cfg.root / f for f in cfg.files]
 
 
@@ -105,7 +105,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def cmd_shadow(args: argparse.Namespace) -> int:
     if not (args.path or args.stdin_filename):
-        sys.exit("swigfmt shadow: give a path or --stdin-filename")
+        sys.exit("swigpylint shadow: give a path or --stdin-filename")
     path = Path(args.stdin_filename or args.path)
     cfg = load_config(path)
     src = sys.stdin.read() if args.stdin_filename else path.read_text(encoding="utf-8")
@@ -143,7 +143,7 @@ def cmd_blocks(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="swigfmt", description="Format and check code embedded in SWIG interface files.")
+    p = argparse.ArgumentParser(prog="swigpylint", description="Format and check code embedded in SWIG interface files.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
@@ -176,7 +176,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument(
         "--editor",
         action="store_true",
-        help="copy for Pylance: mark it `# type: ignore` and report its path (.swigfmt/<name>_i_lsp.py) in json",
+        help="copy for Pylance: mark it `# type: ignore` and report its path (.swigpylint/<name>_i_lsp.py) in json",
     )
     s.add_argument("--map", action="store_true", help="show the shadow -> .i line mapping")
     s.set_defaults(func=cmd_shadow)
@@ -192,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except (ToolError, SwigScanError, OSError, ValueError) as exc:
-        print(f"swigfmt: {exc}", file=sys.stderr)
+        print(f"swigpylint: {exc}", file=sys.stderr)
         return 2
 
 

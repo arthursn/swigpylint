@@ -19,22 +19,22 @@ let diagnostics;
 const fixes = new Map();
 
 /**
- * Resolve the swigfmt command for a document: setting > workspace venv > PATH.
+ * Resolve the swigpylint command for a document: setting > workspace venv > PATH.
  * @param {vscode.TextDocument} doc
  * @returns {{ cmd: string, args: string[], cwd: string }}
  */
 function resolveCommand(doc) {
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
   const cwd = folder ? folder.uri.fsPath : path.dirname(doc.uri.fsPath);
-  const configured = vscode.workspace.getConfiguration("swigfmt", doc.uri).get("command", []);
+  const configured = vscode.workspace.getConfiguration("swigpylint", doc.uri).get("command", []);
   if (Array.isArray(configured) && configured.length > 0) {
     return { cmd: configured[0], args: configured.slice(1), cwd };
   }
   const venvBin =
     process.platform === "win32"
-      ? path.join(cwd, ".venv", "Scripts", "swigfmt.exe")
-      : path.join(cwd, ".venv", "bin", "swigfmt");
-  return { cmd: fs.existsSync(venvBin) ? venvBin : "swigfmt", args: [], cwd };
+      ? path.join(cwd, ".venv", "Scripts", "swigpylint.exe")
+      : path.join(cwd, ".venv", "bin", "swigpylint");
+  return { cmd: fs.existsSync(venvBin) ? venvBin : "swigpylint", args: [], cwd };
 }
 
 /**
@@ -44,7 +44,7 @@ function resolveCommand(doc) {
  * @param {vscode.CancellationToken} [token]
  * @returns {Promise<{ code: number | null, stdout: string, stderr: string }>}
  */
-function runSwigfmt(doc, args, stdin, token) {
+function runSwigpylint(doc, args, stdin, token) {
   const { cmd, args: prefix, cwd } = resolveCommand(doc);
   return new Promise((resolve, reject) => {
     const child = cp.spawn(cmd, [...prefix, ...args], { cwd, shell: process.platform === "win32" });
@@ -72,14 +72,14 @@ async function check(doc) {
   const args = ["check", "--output-format", "json", ...(python ? ["--python", python.path] : []), doc.uri.fsPath];
   let result;
   try {
-    result = await runSwigfmt(doc, args);
+    result = await runSwigpylint(doc, args);
   } catch (err) {
-    output.appendLine(`swigfmt check failed to start: ${err}`);
+    output.appendLine(`swigpylint check failed to start: ${err}`);
     return;
   }
   if (result.code !== 0 && result.code !== 1) {
     output.appendLine(result.stderr || result.stdout);
-    vscode.window.setStatusBarMessage("swigfmt check failed (see Output > swigfmt)", 5000);
+    vscode.window.setStatusBarMessage("swigpylint check failed (see Output > swigpylint)", 5000);
     return;
   }
   /** @type {any[]} */
@@ -87,7 +87,7 @@ async function check(doc) {
   try {
     items = JSON.parse(result.stdout || "[]");
   } catch (err) {
-    output.appendLine(`swigfmt: cannot parse check output: ${err}\n${result.stdout}`);
+    output.appendLine(`swigpylint: cannot parse check output: ${err}\n${result.stdout}`);
     return;
   }
   /** @type {{ diag: vscode.Diagnostic, fix: any }[]} */
@@ -110,7 +110,7 @@ async function check(doc) {
   fixes.set(doc.uri.toString(), { version, entries });
 }
 
-/** 1-based (line, column) pairs from swigfmt to a vscode.Range. */
+/** 1-based (line, column) pairs from swigpylint to a vscode.Range. */
 function toRange(line, column, endLine, endColumn) {
   return new vscode.Range(
     Math.max(0, line - 1),
@@ -182,23 +182,23 @@ function noqaAction(doc, diag) {
 const formatter = {
   async provideDocumentFormattingEdits(doc, _options, token) {
     const args = ["format", "--stdin-filename", doc.uri.fsPath];
-    const cpp = vscode.workspace.getConfiguration("swigfmt", doc.uri).get("formatCpp", null);
+    const cpp = vscode.workspace.getConfiguration("swigpylint", doc.uri).get("formatCpp", null);
     if (cpp === true) args.push("--cpp");
     if (cpp === false) args.push("--no-cpp");
-    const sortImports = vscode.workspace.getConfiguration("swigfmt", doc.uri).get("sortImports", null);
+    const sortImports = vscode.workspace.getConfiguration("swigpylint", doc.uri).get("sortImports", null);
     if (sortImports === true) args.push("--sort-imports");
     if (sortImports === false) args.push("--no-sort-imports");
     let result;
     try {
-      result = await runSwigfmt(doc, args, doc.getText(), token);
+      result = await runSwigpylint(doc, args, doc.getText(), token);
     } catch (err) {
-      vscode.window.showErrorMessage(`swigfmt format failed to start: ${err}`);
+      vscode.window.showErrorMessage(`swigpylint format failed to start: ${err}`);
       return [];
     }
     if (result.code !== 0) {
       output.appendLine(result.stderr);
       const first = result.stderr.split("\n").find((l) => l.trim()) || "unknown error";
-      vscode.window.showWarningMessage(`swigfmt format: ${first}`);
+      vscode.window.showWarningMessage(`swigpylint format: ${first}`);
       return [];
     }
     if (result.stdout === doc.getText()) return [];
@@ -209,9 +209,9 @@ const formatter = {
 
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
-  output = vscode.window.createOutputChannel("swigfmt");
-  diagnostics = vscode.languages.createDiagnosticCollection("swigfmt");
-  const onSave = () => vscode.workspace.getConfiguration("swigfmt").get("checkOnSave", true);
+  output = vscode.window.createOutputChannel("swigpylint");
+  diagnostics = vscode.languages.createDiagnosticCollection("swigpylint");
+  const onSave = () => vscode.workspace.getConfiguration("swigpylint").get("checkOnSave", true);
 
   context.subscriptions.push(
     output,
@@ -226,16 +226,16 @@ function activate(context) {
       diagnostics.delete(doc.uri);
       fixes.delete(doc.uri.toString());
     }),
-    vscode.commands.registerCommand("swigfmt.check", () => {
+    vscode.commands.registerCommand("swigpylint.check", () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (doc) check(doc);
     }),
-    vscode.commands.registerCommand("swigfmt.showShadow", async () => {
+    vscode.commands.registerCommand("swigpylint.showShadow", async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== "swig") return;
-      const result = await runSwigfmt(doc, ["shadow", doc.uri.fsPath]);
+      const result = await runSwigpylint(doc, ["shadow", doc.uri.fsPath]);
       if (result.code !== 0) {
-        vscode.window.showErrorMessage(`swigfmt shadow: ${result.stderr}`);
+        vscode.window.showErrorMessage(`swigpylint shadow: ${result.stderr}`);
         return;
       }
       const shadow = await vscode.workspace.openTextDocument({ language: "python", content: result.stdout });
@@ -244,10 +244,10 @@ function activate(context) {
   );
   vscode.workspace.textDocuments.forEach((doc) => onSave() && check(doc));
 
-  activatePylance(context, runSwigfmt, output);
+  activatePylance(context, runSwigpylint, output);
 
   // "SWIG (Python 3.14.6)": sits right of the language indicator (priority 100.1).
-  const status = vscode.window.createStatusBarItem("swigfmt.python", vscode.StatusBarAlignment.Right, 100.05);
+  const status = vscode.window.createStatusBarItem("swigpylint.python", vscode.StatusBarAlignment.Right, 100.05);
   status.name = "SWIG Python Interpreter";
   status.command = "python.setInterpreter";
   const updateStatus = async () => {

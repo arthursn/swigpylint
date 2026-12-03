@@ -1,11 +1,11 @@
 [project]
-name = "swigfmt-example"
+name = "swigpylint-example"
 version = "0.1.0"
-description = "Example SWIG project for swigfmt"
+description = "Example SWIG project for swigpylint"
 requires-python = ">=3.11"
 
 [dependency-groups]
-dev = ["swigfmt"]
+dev = ["swigpylint"]
 
 [build-system]
 requires = ["setuptools>=69"]
@@ -19,7 +19,7 @@ packages = ["mypkg"]
 cache-keys = [{ file = "example.i" }, { file = "include/shapes.h" }, { file = "setup.py" }]
 
 [tool.uv.sources]
-swigfmt = { path = "..", editable = true }
+swigpylint = { path = "..", editable = true }
 
 [tool.ruff]
 line-length = 100
@@ -27,11 +27,11 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
-[tool.swigfmt]
+[tool.swigpylint]
 files = ["example.i"]
 cpp = true           # also clang-format the C++ blocks (%exception, %{ %} ...)
 sort_imports = true
 symbols = []         # names that only exist in SWIG's final output (declared as Any)
 
-[tool.swigfmt.modules]
+[tool.swigpylint.modules]
 "example.i" = "mypkg.example"

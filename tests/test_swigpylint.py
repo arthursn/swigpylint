@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from swigfmt.extract import scan
-from swigfmt.fmt import format_source
-from swigfmt.shadow import build_shadow
+from swigpylint.extract import scan
+from swigpylint.fmt import format_source
+from swigpylint.shadow import build_shadow
 
 SAMPLE = textwrap.dedent(
     """\
@@ -92,7 +92,7 @@ def test_shadow_maps_lines_back_and_absolutizes_imports():
     text = shadow.text
     assert "from pkg.demo import _helpers" in text
     assert "from pkg.demo.demo import *" in text
-    assert "class _swigfmt_Foo_L" in text and "(Foo):" in text
+    assert "class _swigpylint_Foo_L" in text and "(Foo):" in text
     src_lines = SAMPLE.splitlines()
     for k, origin in enumerate(shadow.linemap, 1):
         if origin is None:
@@ -133,12 +133,12 @@ def test_format_cpp_preserves_swig_placeholders(tmp_path: Path):
     assert res.ok, res.errors
     for token in ("$action", "$result", "$1_dim0"):
         assert token in res.text
-    assert "SWIGFMT_" not in res.text
+    assert "SWIGPYLINT_" not in res.text
     assert format_source(res.text, tmp_path / "demo.i", cpp=True).text == res.text
 
 
 def _ruff_or_skip() -> None:
-    from swigfmt.tools import ToolError, find_tool
+    from swigpylint.tools import ToolError, find_tool
 
     try:
         find_tool("ruff")
@@ -147,7 +147,7 @@ def _ruff_or_skip() -> None:
 
 
 def test_check_ruff_severities(tmp_path: Path):
-    from swigfmt.check import check_file
+    from swigpylint.check import check_file
 
     _ruff_or_skip()
     lint = tmp_path / "lint.i"
@@ -175,7 +175,7 @@ def test_format_sorts_imports_by_default(tmp_path: Path):
 
 
 def test_check_symbols_are_defined(tmp_path: Path):
-    from swigfmt.check import check_file
+    from swigpylint.check import check_file
 
     _ruff_or_skip()
     path = tmp_path / "sym.i"
@@ -205,7 +205,7 @@ def _apply(src: str, edits: list[dict]) -> str:
 
 
 def test_check_maps_ruff_fixes_to_interface(tmp_path: Path):
-    from swigfmt.check import check_file
+    from swigpylint.check import check_file
 
     _ruff_or_skip()
     (tmp_path / "pyproject.toml").write_text('[tool.ruff.lint]\nselect = ["F", "I"]\n', encoding="utf-8")
@@ -247,16 +247,16 @@ def test_shadow_editor_json_from_stdin(tmp_path: Path, monkeypatch, capsys):
     import io
     import json
 
-    from swigfmt.cli import main
+    from swigpylint.cli import main
 
-    (tmp_path / "pyproject.toml").write_text("[tool.swigfmt]\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("[tool.swigpylint]\n", encoding="utf-8")
     path = tmp_path / "ed.i"
     src = "%module ed\n%pythoncode %{\n    def f():\n        return 1\n%}\n"
     monkeypatch.setattr("sys.stdin", io.StringIO(src))
     assert main(["shadow", "--stdin-filename", str(path), "--editor", "--output-format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
-    assert data["path"] == str((tmp_path / ".swigfmt" / "ed_i_lsp.py").resolve())
-    assert (tmp_path / ".swigfmt" / ".gitignore").is_file()
+    assert data["path"] == str((tmp_path / ".swigpylint" / "ed_i_lsp.py").resolve())
+    assert (tmp_path / ".swigpylint" / ".gitignore").is_file()
     lines = data["text"].split("\n")
     assert lines[0].startswith("# type: ignore")
     k = next(i for i, ln in enumerate(lines) if ln.startswith("def f"))
@@ -265,7 +265,7 @@ def test_shadow_editor_json_from_stdin(tmp_path: Path, monkeypatch, capsys):
 
 
 def test_check_passes_python_to_ty(tmp_path: Path, monkeypatch):
-    from swigfmt import check
+    from swigpylint import check
 
     calls = []
 
@@ -284,4 +284,4 @@ def test_check_passes_python_to_ty(tmp_path: Path, monkeypatch):
 def test_pythonappend_val_is_any():
     src = "%pythonappend Foo::name %{\n    val = val.upper()\n%}\n"
     text = build_shadow(src, scan(src)).text
-    assert "val: _swigfmt_Any = None" in text
+    assert "val: _swigpylint_Any = None" in text

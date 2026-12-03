@@ -1,4 +1,4 @@
-// Example SWIG interface for swigfmt. The C++ library is include/shapes.h.
+// Example SWIG interface for swigpylint. The C++ library is include/shapes.h.
 // Generated Python module: mypkg/example.py (+ the extension module mypkg/_example).
 %module(package="mypkg") example
 

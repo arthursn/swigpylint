@@ -21,7 +21,7 @@ class Diagnostic:
     end_line: int
     end_column: int
     severity: str  # "error" | "warning"
-    source: str  # "ruff" | "ty" | "swigfmt"
+    source: str  # "ruff" | "ty" | "swigpylint"
     code: str
     message: str
     # {"message", "applicability", "edits": [{"line", "column", "end_line", "end_column", "content"}]}
@@ -41,11 +41,11 @@ def shadow_path(path: Path, root: Path, suffix: str = "_i") -> Path:
         stem = "__".join(rel.with_suffix("").parts)
     except ValueError:
         stem = path.stem
-    return root / ".swigfmt" / f"{stem}{suffix}.py"
+    return root / ".swigpylint" / f"{stem}{suffix}.py"
 
 
 def ensure_shadow_dir(root: Path) -> Path:
-    out = root / ".swigfmt"
+    out = root / ".swigpylint"
     out.mkdir(parents=True, exist_ok=True)
     gitignore = out / ".gitignore"
     if not gitignore.exists():
