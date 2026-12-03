@@ -54,7 +54,7 @@ symbols = ["_example"]   # names that only exist in SWIG's final output
 `vscode/` holds a dependency-free extension: highlighting, diagnostics, quick fixes, formatting, Pylance features in Python blocks, and the interpreter in the status bar. Its features, settings and known issues are documented in [`vscode/README.md`](vscode/README.md), which also appears on the extension's Details page in VS Code.
 
 ```sh
-cd vscode && npx @vscode/vsce package --allow-missing-repository --skip-license
+cd vscode && npx @vscode/vsce package
 code --install-extension swigpylint-0.1.0.vsix
 ```
 

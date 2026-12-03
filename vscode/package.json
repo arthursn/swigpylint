@@ -3,9 +3,12 @@
   "displayName": "SWIG for Python (swigpylint)",
   "description": "SWIG .i files for Python bindings: highlighting with embedded Python/C++, ruff/ty diagnostics and ruff/clang-format formatting via swigpylint",
   "version": "0.1.0",
-  "publisher": "local",
-  "license": "UNLICENSED",
-  "private": true,
+  "publisher": "arthursn",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/arthursn/swigpylint" },
+  "bugs": { "url": "https://github.com/arthursn/swigpylint/issues" },
+  "homepage": "https://github.com/arthursn/swigpylint#readme",
+  "keywords": ["swig", "python", "bindings", "ruff", "ty", "clang-format"],
   "engines": { "vscode": "^1.80.0" },
   "categories": ["Programming Languages", "Formatters", "Linters"],
   "main": "./src/extension.js",
@@ -67,7 +70,7 @@
     },
     "configurationDefaults": {
       "[swig]": {
-        "editor.defaultFormatter": "local.swigpylint"
+        "editor.defaultFormatter": "arthursn.swigpylint"
       }
     }
   }

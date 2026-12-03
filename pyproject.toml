@@ -2,8 +2,14 @@
 name = "swigpylint"
 dynamic = ["version"]
 description = "Format (ruff/clang-format) and check (ruff/ty) code embedded in SWIG interface files"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = ["ruff>=0.6", "ty>=0.0.1a1", "tomli>=2; python_version < '3.11'"]
+
+[project.urls]
+Repository = "https://github.com/arthursn/swigpylint"
+Issues = "https://github.com/arthursn/swigpylint/issues"
 
 [project.scripts]
 swigpylint = "swigpylint.cli:main"
